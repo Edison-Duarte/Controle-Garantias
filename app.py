@@ -158,10 +158,10 @@ def processar_nota_fiscal(arquivo_bytes, mime_type):
                     raise e
 
     st.info(
-        "⏳ **Limite diário de leitura atingido**\n\n"
-        "O volume gratuito de extrações com Inteligência Artificial para hoje chegou ao limite nas chaves cadastradas.\n\n"
-        "• **O que fazer?** Aguarde alguns instantes (ou cerca de 1 minuto) e tente novamente, pois as janelas de requisição são liberadas continuamente.\n"
-        "• **Alternativa:** Você também pode utilizar o formulário abaixo para realizar o **cadastro manual** dos itens normalmente!"
+        "⏳ **Leitura pausada temporariamente por limite de uso da IA**\n\n"
+        "O serviço gratuito do Gemini recusou a requisição no momento (`429`/cota ou indisponibilidade temporária) nas chaves configuradas — o que pode ocorrer por **limite momentâneo de requisições/minuto** ou por **atingimento da cota diária** do plano gratuito.\n\n"
+        "• **O que fazer?** Aguarde cerca de **1 minuto** e tente clicar em **Extrair Dados da Nota** novamente. Se persistir após várias tentativas, a cota diária pode ter sido esgotada.\n"
+        "• **Alternativa:** Você pode preencher os dados da nota e dos itens **manualmente** no formulário logo abaixo sem interromper seu lançamento."
     )
     return None
 
