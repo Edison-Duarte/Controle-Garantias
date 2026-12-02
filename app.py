@@ -53,7 +53,7 @@ if 'cad_obs' not in st.session_state:
     st.session_state.cad_obs = ""
 
 # -----------------------------------------------------------------------------
-# 4. CONEXÃO COM GOOGLE SHEETS E FUNÇÕES AUXILIARES
+# 4. CONEXÃO COM GOOGLE SHEETS E FUNÇÕES AUXILIARES (BLINDADO)
 # -----------------------------------------------------------------------------
 conn = st.connection("gsheets", type=GSheetsConnection)
 
@@ -65,7 +65,7 @@ def normalizar_texto(texto):
     texto = re.sub(r'[^\w\s]', '', texto)
     return " ".join(texto.split())
 
-def carregar_dados():
+def carregar_dados(lancar_erro=False):
     try:
         url_planilha = st.secrets["connections"]["gsheets"]["spreadsheet"]
         df = conn.read(spreadsheet=url_planilha, worksheet="Garantias", ttl=0)
@@ -88,9 +88,13 @@ def carregar_dados():
             for col in colunas_data:
                 if col in df.columns:
                     df[col] = pd.to_datetime(df[col], errors='coerce').dt.date
-        return df
-    except Exception as e:
+            return df
         return pd.DataFrame(columns=['NF', 'data_emissao', 'valor_total_nf', 'Item', 'quantidade', 'valor_unitario', 'valor_total_item', 'Fornecedor', 'meses_garantia', 'data_vencimento', 'observacao'])
+    except Exception as e:
+        if lancar_erro:
+            raise RuntimeError(f"Falha de comunicação com o Google Sheets ao ler os dados atuais: {e}")
+        st.error(f"⚠️ Erro ao carregar o histórico da planilha: {e}")
+        return None
 
 df_existente = carregar_dados()
 
@@ -335,8 +339,14 @@ with st.expander("📝 Cadastrar / Revisar Itens para Salvar", expanded=True if 
 
         if col_btn2.button("💾 SALVAR TUDO NO GOOGLE SHEETS", type="primary"):
             try:
+                # 1. Lê os dados mais recentes diretamente da planilha antes de salvar (trava de segurança)
+                df_atual_seguro = carregar_dados(lancar_erro=True)
+                
+                # 2. Concatena os novos itens ao histórico real
                 df_novos = pd.DataFrame(st.session_state.lista_itens)
-                df_final = pd.concat([df_existente, df_novos], ignore_index=True)
+                df_final = pd.concat([df_atual_seguro, df_novos], ignore_index=True)
+                
+                # 3. Atualiza a planilha
                 url_planilha = st.secrets["connections"]["gsheets"]["spreadsheet"]
                 conn.update(spreadsheet=url_planilha, worksheet="Garantias", data=df_final)
                 st.success("✅ Salvo com sucesso no Google Sheets!")
@@ -344,7 +354,7 @@ with st.expander("📝 Cadastrar / Revisar Itens para Salvar", expanded=True if 
                 limpar_formulario()
                 st.rerun()
             except Exception as e:
-                st.error(f"Erro ao salvar: {e}")
+                st.error(f"🛑 Operação abortada por segurança para proteger seus dados: {e}")
 
 # -----------------------------------------------------------------------------
 # 8. HISTÓRICO, FILTROS E SOMAS FINANCEIRAS
@@ -353,7 +363,7 @@ st.divider()
 st.subheader("📊 Consulta e Relatório de Gastos")
 df = carregar_dados()
 
-if not df.empty:
+if df is not None and not df.empty:
     hoje = date.today()
 
     def definir_status(dt):
